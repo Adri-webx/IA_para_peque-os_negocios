@@ -40,13 +40,13 @@ App.vistas.inventario = {
     const max = Math.max(1, ...l.map(p => p.stock));
     $('#iTabla').innerHTML = l.length ? `<table><thead><tr><th>Producto</th><th class="n">Existencia</th><th class="n">Mínimo</th><th>Nivel</th><th class="n">Alcanza para</th><th class="n">Valor (costo)</th><th>Estado</th><th></th></tr></thead><tbody>
       ${l.map(p => { const e = An.estadoStock(p), d = An.datosProducto(p); return `<tr><td><b>${esc(p.nombre)}</b><span class="sub">${esc(DB.get('categorias', p.categoriaId)?.nombre || 'Sin categoría')}</span></td>
-        <td class="n"><b>${num(p.stock)}</b></td><td class="n">${num(p.stockMin ?? 0)}</td><td><div class="nivel ${e.k !== 'ok' ? 'bajo' : ''}"><i style="width:${Math.max(0, p.stock) / max * 100}%"></i></div></td>
+        <td class="n"><b>${numCant(p.stock, p)}</b></td><td class="n">${numCant(p.stockMin ?? 0, p)}</td><td><div class="nivel ${e.k !== 'ok' ? 'bajo' : ''}"><i style="width:${Math.max(0, p.stock) / max * 100}%"></i></div></td>
         <td class="n">${d.prom > 0 ? '≈ ' + plural(Math.round(d.diasRest), 'día', 'días') : '<span class="mut">sin ventas</span>'}</td><td class="n">${money(Math.max(0, p.stock) * p.costo)}</td>
         <td><span class="badge ${e.cls}">${e.txt}</span></td>
         <td class="acc"><button class="icon-btn" data-a="ent" data-id="${p.id}" title="Entrada" aria-label="Entrada de ${esc(p.nombre)}">${ico('in')}</button> <button class="icon-btn" data-a="aj" data-id="${p.id}" title="Ajustar" aria-label="Ajustar ${esc(p.nombre)}">${ico('adjust')}</button> <button class="icon-btn" data-a="mov" data-id="${p.id}" title="Ver movimientos" aria-label="Movimientos de ${esc(p.nombre)}">${ico('receipt')}</button></td></tr>`; }).join('')}
       </tbody></table>` : '<div class="vacio"><b>Sin productos</b>No hay productos con estos filtros.</div>';
   },
-  opcionesProd: sel => DB.data.productos.filter(p => p.activo !== false && p.unidad !== 'servicio').sort((a, b) => a.nombre.localeCompare(b.nombre)).map(p => [p.id, `${p.nombre} (existencia: ${p.stock})`]),
+  opcionesProd: sel => DB.data.productos.filter(p => p.activo !== false && p.unidad !== 'servicio').sort((a, b) => a.nombre.localeCompare(b.nombre)).map(p => [p.id, `${p.nombre} (existencia: ${numCant(p.stock, p)})`]),
   entrada(p) {
     const ops = this.opcionesProd();
     if (!ops.length) return toast('Primero crea productos.', 'bad');
@@ -54,16 +54,18 @@ App.vistas.inventario = {
       titulo: 'Entrada de mercadería', textoOk: 'Registrar entrada', valores: { productoId: p ? p.id : ops[0][0], costoUnit: p ? p.costo : '' },
       campos: [
         { k: 'productoId', label: 'Producto', type: 'select', options: ops, req: true },
-        { k: 'cantidad', label: 'Cantidad que llegó', type: 'number', req: true, min: 1, step: '1', half: true },
-        { k: 'costoUnit', label: 'Costo por unidad', type: 'number', min: 0, step: '0.01', half: true, ayuda: 'Si cambió, se actualizará el costo del producto.' },
+        { k: 'cantidad', label: 'Cantidad que llegó', type: 'number', req: true, min: 0.001, max: 1000000, step: 'any', half: true, ayuda: 'Kilos, libras o litros aceptan decimales.' },
+        { k: 'costoUnit', label: 'Costo por unidad', type: 'number', min: 0, max: 10000000, step: '0.01', half: true, ayuda: 'Si cambió, se actualizará el costo del producto.' },
         { k: 'nota', label: 'Proveedor / nota', ph: 'Opcional' }
       ],
       onGuardar: async d => {
-        const pr = DB.get('productos', +d.productoId), q = Math.floor(d.cantidad);
-        if (!(q > 0)) return 'La cantidad debe ser mayor que 0.';
-        const np = { ...pr, stock: pr.stock + q, costo: d.costoUnit != null && d.costoUnit !== '' ? d.costoUnit : pr.costo };
+        const pr = DB.get('productos', +d.productoId);
+        if (!pr) return 'El producto ya no existe.';
+        const q = leerCantidad(d.cantidad, pr);
+        if (!q) return fraccionable(pr) ? 'La cantidad debe ser mayor que 0.' : 'La cantidad debe ser un número entero mayor que 0.';
+        const np = { ...pr, stock: r3(pr.stock + q), costo: d.costoUnit != null && d.costoUnit !== '' ? d.costoUnit : pr.costo };
         await DB.commit({ put: { productos: [np], movimientos: [{ id: DB.nuevoId('movimientos'), fecha: Date.now(), productoId: pr.id, tipo: 'entrada', cantidad: q, antes: pr.stock, despues: np.stock, nota: d.nota || '', ref: '', costoUnit: np.costo }] } });
-        toast(`Entrada registrada: ${pr.nombre} ${pr.stock} → ${np.stock}.`);
+        toast(`Entrada registrada: ${pr.nombre} ${numCant(pr.stock, pr)} → ${numCant(np.stock, pr)}.`);
         this.render($('#vista'));
       }
     });
@@ -76,16 +78,20 @@ App.vistas.inventario = {
       campos: [
         { k: 'productoId', label: 'Producto', type: 'select', options: ops, req: true },
         { k: 'tipo', label: 'Tipo de ajuste', type: 'select', options: [['conteo', 'Conteo físico (escribo lo que hay)'], ['merma', 'Merma / daño / vencido (resta)']], half: true },
-        { k: 'cantidad', label: 'Cantidad', type: 'number', req: true, min: 0, step: '1', half: true, ayuda: 'Conteo: existencia real contada. Merma: unidades perdidas.' },
+        { k: 'cantidad', label: 'Cantidad', type: 'number', req: true, min: 0, max: 1000000, step: 'any', half: true, ayuda: 'Conteo: existencia real contada. Merma: unidades perdidas.' },
         { k: 'nota', label: 'Motivo', type: 'textarea', req: true, ph: 'Ej.: conteo de fin de mes, producto vencido…' }
       ],
       onGuardar: async d => {
-        const pr = DB.get('productos', +d.productoId), q = Math.floor(d.cantidad);
-        const nuevo = d.tipo === 'conteo' ? q : pr.stock - q;
-        if (nuevo < 0) return `No puedes restar más de lo que hay (${pr.stock}).`;
+        const pr = DB.get('productos', +d.productoId);
+        if (!pr) return 'El producto ya no existe.';
+        const q = fraccionable(pr) ? r3(d.cantidad) : Math.floor(d.cantidad);
+        if (!(q >= 0)) return 'Escribe una cantidad válida.';
+        if (d.tipo === 'merma' && q === 0) return 'Escribe cuántas unidades se perdieron.';
+        const nuevo = d.tipo === 'conteo' ? q : r3(pr.stock - q);
+        if (nuevo < 0) return `No puedes restar más de lo que hay (${numCant(pr.stock, pr)}).`;
         if (nuevo === pr.stock) return 'La existencia no cambia con este ajuste.';
-        await DB.commit({ put: { productos: [{ ...pr, stock: nuevo }], movimientos: [{ id: DB.nuevoId('movimientos'), fecha: Date.now(), productoId: pr.id, tipo: d.tipo === 'conteo' ? 'ajuste' : 'merma', cantidad: nuevo - pr.stock, antes: pr.stock, despues: nuevo, nota: d.nota, ref: '' }] } });
-        toast(`Ajuste guardado: ${pr.nombre} ${pr.stock} → ${nuevo}.`);
+        await DB.commit({ put: { productos: [{ ...pr, stock: nuevo }], movimientos: [{ id: DB.nuevoId('movimientos'), fecha: Date.now(), productoId: pr.id, tipo: d.tipo === 'conteo' ? 'ajuste' : 'merma', cantidad: r3(nuevo - pr.stock), antes: pr.stock, despues: nuevo, nota: d.nota, ref: '' }] } });
+        toast(`Ajuste guardado: ${pr.nombre} ${numCant(pr.stock, pr)} → ${numCant(nuevo, pr)}.`);
         this.render($('#vista'));
       }
     });
@@ -104,7 +110,7 @@ App.vistas.inventario = {
     const max = 300;
     $('#mTabla').innerHTML = l.length ? `<table><thead><tr><th>Fecha</th><th>Producto</th><th>Tipo</th><th class="n">Cantidad</th><th class="n">Antes → Después</th><th>Referencia / nota</th></tr></thead><tbody>
       ${l.slice(0, max).map(m => { const [t, cls] = TIPOS_MOV[m.tipo] || [m.tipo, '']; return `<tr><td>${esc(fFechaHora(m.fecha))}</td><td>${esc(DB.get('productos', m.productoId)?.nombre || 'Producto eliminado')}</td><td><span class="badge ${cls}">${t}</span></td>
-        <td class="n ${m.cantidad < 0 ? 'down' : 'up'}"><b>${m.cantidad > 0 ? '+' : ''}${num(m.cantidad)}</b></td><td class="n">${num(m.antes)} → ${num(m.despues)}</td><td>${esc([m.ref, m.nota].filter(Boolean).join(' · ') || '—')}</td></tr>`; }).join('')}
+        <td class="n ${m.cantidad < 0 ? 'down' : 'up'}"><b>${m.cantidad > 0 ? '+' : ''}${numCant(m.cantidad, DB.get('productos', m.productoId))}</b></td><td class="n">${numCant(m.antes, DB.get('productos', m.productoId))} → ${numCant(m.despues, DB.get('productos', m.productoId))}</td><td>${esc([m.ref, m.nota].filter(Boolean).join(' · ') || '—')}</td></tr>`; }).join('')}
       </tbody></table>${l.length > max ? `<div class="vacio">Mostrando los ${max} más recientes de ${num(l.length)}.</div>` : ''}` : '<div class="vacio"><b>Sin movimientos</b>Aquí verás cada venta, entrada y ajuste.</div>';
   }
 };
