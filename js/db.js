@@ -5,7 +5,6 @@
    - commit() guarda varios cambios en UNA transacción: o se guarda todo, o nada.
 
    ========================================================= */
-   
 'use strict';
 const DB = (() => {
   const NOMBRE = 'mi-negocio-ia', VERSION = 1;
