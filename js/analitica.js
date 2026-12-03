@@ -21,7 +21,15 @@ const An = (() => {
       case 'mes': a = new Date(hoy.getFullYear(), hoy.getMonth(), 1); etq = 'Este mes'; tipo = 'mes'; break;
       case 'mesAnt': a = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1); b = new Date(hoy.getFullYear(), hoy.getMonth(), 1); etq = 'Mes anterior'; break;
       case 'anio': a = new Date(hoy.getFullYear(), 0, 1); etq = 'Este año'; tipo = 'anio'; break;
-      case 'custom': a = inicioDia(deIso(desde)); b = sumarDias(deIso(hasta), 1); etq = `${fFecha(a)} – ${fFecha(sumarDias(b, -1))}`; break;
+      case 'custom': {
+        // Fechas vacías o inválidas → hoy; si vienen al revés se acomodan; máximo 10 años para no congelar el equipo
+        let d1 = deIso(desde), d2 = deIso(hasta);
+        if (!fechaValida(d1)) d1 = fechaValida(d2) ? d2 : hoy;
+        if (!fechaValida(d2)) d2 = d1;
+        if (d1 > d2) [d1, d2] = [d2, d1];
+        if ((d2 - d1) / DIA > 3660) d1 = sumarDias(d2, -3660);
+        a = inicioDia(d1); b = sumarDias(inicioDia(d2), 1); etq = `${fFecha(a)} – ${fFecha(sumarDias(b, -1))}`; break;
+      }
       default: a = sumarDias(hoy, -29); etq = 'Últimos 30 días';
     }
     return { a: +a, b: +b, etq, tipo, dias: Math.max(1, Math.round((b - a) / DIA)) };
@@ -127,7 +135,7 @@ const An = (() => {
     const vs = D().ventas.filter(v => v.estado !== 'anulada');
     if (!vs.length) return 0;
     const min = vs.reduce((m, v) => Math.min(m, v.fecha), Infinity);
-    return Math.round((+inicioDia(Date.now()) - +inicioDia(min)) / DIA) + 1;
+    return Math.max(1, Math.round((+inicioDia(Date.now()) - +inicioDia(min)) / DIA) + 1);
   }
 
   /* ---------- Datos por producto (para inventario e IA) ---------- */
