@@ -53,3 +53,5 @@ const Voz = (() => {
 
   return { disponible, decir, parar, boton, preparar };
 })();
+
+
