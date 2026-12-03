@@ -111,9 +111,30 @@ const Demo = (() => {
     return { categorias, productos, clientes, ventas, movimientos, gastos };
   }
 
+  /* Los ids y folios de la demo empiezan DESPUÉS de los datos reales: así cargar o recargar
+     la demo nunca sobrescribe una venta, gasto o producto real. */
+  function reubicar(d) {
+    const mapa = {};
+    ['categorias', 'productos', 'clientes', 'ventas', 'movimientos', 'gastos'].forEach(t => {
+      const base = DB.maxId(t, o => !o.demo); mapa[t] = new Map();
+      d[t].forEach((o, i) => { mapa[t].set(o.id, base + i + 1); o.id = base + i + 1; });
+    });
+    const m = (t, id) => (id == null ? id : mapa[t].get(id) ?? id);
+    d.productos.forEach(p => { p.categoriaId = m('categorias', p.categoriaId); });
+    d.movimientos.forEach(x => { x.productoId = m('productos', x.productoId); });
+    const folioBase = DB.data.ventas.filter(v => !v.demo).reduce((mx, v) => Math.max(mx, +String(v.folio || '').replace(/\D/g, '') || 0), 0);
+    const nuevoFolio = new Map();
+    d.ventas.forEach((v, i) => {
+      v.clienteId = m('clientes', v.clienteId);
+      v.items.forEach(it => { it.productoId = m('productos', it.productoId); });
+      const f = 'V-' + String(folioBase + i + 1).padStart(6, '0'); nuevoFolio.set(v.folio, f); v.folio = f;
+    });
+    d.movimientos.forEach(x => { if (x.ref && nuevoFolio.has(x.ref)) x.ref = nuevoFolio.get(x.ref); });
+    return d;
+  }
   async function cargar(dias = 30) {
     await borrar(true);
-    const d = generar(dias);
+    const d = reubicar(generar(dias));
     await DB.commit({ put: d });
   }
   async function borrar(silencioso) {
