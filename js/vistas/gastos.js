@@ -1,5 +1,4 @@
 /* Gastos: CRUD con filtros por periodo y categoría */
-
 'use strict';
 const CAT_GASTOS = ['Renta', 'Luz', 'Agua', 'Internet y teléfono', 'Sueldos', 'Transporte', 'Insumos', 'Mantenimiento', 'Impuestos y trámites', 'Publicidad', 'Otros'];
 
@@ -49,11 +48,13 @@ App.vistas.gastos = {
         { k: 'fecha', label: 'Fecha', type: 'date', req: true, half: true },
         { k: 'categoria', label: 'Categoría', type: 'select', options: this.categorias().map(c => [c, c]), half: true },
         { k: 'descripcion', label: 'Descripción', ph: 'Ej.: Factura de luz de noviembre' },
-        { k: 'monto', label: 'Monto', type: 'number', req: true, min: 0.01, step: '0.01', half: true },
+        { k: 'monto', label: 'Monto', type: 'number', req: true, min: 0.01, max: 100000000, step: '0.01', half: true },
         { k: 'metodo', label: 'Forma de pago', type: 'select', options: [['Efectivo', 'Efectivo'], ['Tarjeta', 'Tarjeta'], ['Transferencia', 'Transferencia']], half: true }
       ],
       onGuardar: async d => {
-        const f = deIso(d.fecha); const hoy = new Date(); f.setHours(g ? new Date(g.fecha).getHours() : hoy.getHours(), g ? new Date(g.fecha).getMinutes() : hoy.getMinutes());
+        const f = deIso(d.fecha); const hoy = new Date();
+        if (!fechaValida(f)) return 'Escribe una fecha válida.';
+        if (g && !DB.get('gastos', g.id)) return 'Este gasto ya no existe.'; f.setHours(g ? new Date(g.fecha).getHours() : hoy.getHours(), g ? new Date(g.fecha).getMinutes() : hoy.getMinutes());
         if (f > sumarDias(inicioDia(Date.now()), 1)) return 'La fecha no puede ser futura.';
         await DB.put('gastos', { ...(g || { id: DB.nuevoId('gastos') }), ...d, fecha: +f, monto: r2(d.monto) });
         toast(g ? 'Gasto actualizado.' : 'Gasto registrado.'); this.pintar();
