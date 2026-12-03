@@ -34,7 +34,7 @@ App.vistas.productos = {
       ${l.map(p => { const e = An.estadoStock(p), m = p.precio ? (p.precio - p.costo) / p.precio : 0; return `<tr>
         <td><b>${esc(p.nombre)}</b>${p.demo ? ' <span class="badge demo">demo</span>' : ''}<span class="sub">${esc(p.sku || 'Sin código')} · ${esc(UNIDADES.find(u => u[0] === p.unidad)?.[1] || p.unidad)}</span></td>
         <td>${esc(DB.get('categorias', p.categoriaId)?.nombre || '—')}</td><td class="n">${money(p.costo)}</td><td class="n"><b>${money(p.precio)}</b></td>
-        <td class="n ${m < 0.15 ? 'down' : ''}">${pct(m, 0)}</td><td class="n">${p.unidad === 'servicio' ? '—' : num(p.stock)}</td>
+        <td class="n ${m < 0.15 ? 'down' : ''}">${pct(m, 0)}</td><td class="n">${p.unidad === 'servicio' ? '—' : numCant(p.stock, p)}</td>
         <td>${p.activo === false ? '<span class="badge">Inactivo</span>' : `<span class="badge ${e.cls}">${e.txt}</span>`}</td>
         <td class="acc"><button class="icon-btn" data-a="edit" data-id="${p.id}" aria-label="Editar ${esc(p.nombre)}" title="Editar">${ico('edit')}</button> <button class="icon-btn danger" data-a="del" data-id="${p.id}" aria-label="Eliminar ${esc(p.nombre)}" title="Eliminar">${ico('trash')}</button></td></tr>`; }).join('')}
       </tbody></table>` : `<div class="vacio"><b>${DB.data.productos.length ? 'Sin resultados' : 'Aún no tienes productos'}</b>${DB.data.productos.length ? 'Cambia la búsqueda o los filtros.' : 'Crea tu primer producto con el botón "Nuevo producto".'}</div>`;
@@ -46,23 +46,26 @@ App.vistas.productos = {
       titulo: nuevo ? 'Nuevo producto' : 'Editar producto',
       valores: p || { unidad: 'unidad', stock: 0, stockMin: 5, diasRepo: 3, activo: true },
       campos: [
-        { k: 'nombre', label: 'Nombre del producto', req: true, ph: 'Ej.: Café 500 g' },
-        { k: 'sku', label: 'Código / SKU', half: true, ph: 'Opcional' },
+        { k: 'nombre', label: 'Nombre del producto', req: true, ph: 'Ej.: Café 500 g', maxlength: 80 },
+        { k: 'sku', label: 'Código / SKU', half: true, ph: 'Opcional', maxlength: 40 },
         { k: 'categoriaId', label: 'Categoría', type: 'select', options: cats, half: true },
         { k: 'unidad', label: 'Unidad de venta', type: 'select', options: UNIDADES, half: true },
-        { k: 'costo', label: 'Costo de compra', type: 'number', req: true, min: 0, step: '0.01', half: true },
-        { k: 'precio', label: 'Precio de venta', type: 'number', req: true, min: 0, step: '0.01', half: true },
-        { k: 'stock', label: nuevo ? 'Existencia inicial' : 'Existencia actual', type: 'number', min: 0, step: '1', half: true, disabled: !nuevo, ayuda: nuevo ? '' : 'Para cambiarla usa Inventario → Entrada o Ajuste (así queda registro).' },
-        { k: 'stockMin', label: 'Stock mínimo', type: 'number', min: 0, step: '1', half: true, ayuda: 'Te avisaré cuando quede esta cantidad o menos.' },
-        { k: 'diasRepo', label: 'Días que tarda el proveedor', type: 'number', min: 0, step: '1', half: true, ayuda: 'Se usa para calcular cuándo pedir.' },
+        { k: 'costo', label: 'Costo de compra', type: 'number', req: true, min: 0, max: 10000000, step: '0.01', half: true },
+        { k: 'precio', label: 'Precio de venta', type: 'number', req: true, min: 0, max: 10000000, step: '0.01', half: true },
+        { k: 'stock', label: nuevo ? 'Existencia inicial' : 'Existencia actual', type: 'number', min: 0, max: 1000000, step: 'any', half: true, disabled: !nuevo, ayuda: nuevo ? 'Kilos, libras o litros aceptan decimales (ej.: 2.5).' : 'Para cambiarla usa Inventario → Entrada o Ajuste (así queda registro).' },
+        { k: 'stockMin', label: 'Stock mínimo', type: 'number', min: 0, max: 1000000, step: 'any', half: true, ayuda: 'Te avisaré cuando quede esta cantidad o menos.' },
+        { k: 'diasRepo', label: 'Días que tarda el proveedor', type: 'number', min: 0, max: 365, step: '1', half: true, ayuda: 'Se usa para calcular cuándo pedir.' },
         { k: 'activo', label: 'Producto activo (visible en el punto de venta)', type: 'checkbox' }
       ],
       onGuardar: async d => {
         const nombre = d.nombre;
         if (DB.data.productos.some(x => normalizar(x.nombre) === normalizar(nombre) && (!p || x.id !== p.id))) return 'Ya existe un producto con ese nombre.';
         if (d.sku && DB.data.productos.some(x => x.sku && normalizar(x.sku) === normalizar(d.sku) && (!p || x.id !== p.id))) return 'Ese código ya lo usa otro producto.';
-        const o = { ...(p || { id: DB.nuevoId('productos'), creado: Date.now() }), ...d, categoriaId: d.categoriaId ? +d.categoriaId : null, stockMin: d.stockMin ?? 0, diasRepo: d.diasRepo ?? 3 };
-        if (nuevo) o.stock = Math.floor(d.stock || 0);
+        if (!nuevo && !DB.get('productos', p.id)) return 'Este producto ya no existe.';
+        if (!nuevo && p.unidad !== d.unidad && (d.unidad === 'servicio' || p.unidad === 'servicio') && p.stock) return 'No puedes cambiar a/desde "Servicio" mientras el producto tenga existencias. Ajusta la existencia a 0 primero.';
+        const base = nuevo ? { id: DB.nuevoId('productos'), creado: Date.now() } : DB.get('productos', p.id);
+        const o = { ...base, ...d, categoriaId: d.categoriaId ? +d.categoriaId : null, stockMin: d.stockMin ?? 0, diasRepo: Math.round(d.diasRepo ?? 3) };
+        if (nuevo) o.stock = o.unidad === 'servicio' ? 0 : fraccionable(o) ? r3(d.stock || 0) : Math.floor(d.stock || 0);
         const ops = { put: { productos: [o] } };
         if (nuevo && o.stock > 0 && o.unidad !== 'servicio') ops.put.movimientos = [{ id: DB.nuevoId('movimientos'), fecha: Date.now(), productoId: o.id, tipo: 'entrada', cantidad: o.stock, antes: 0, despues: o.stock, nota: 'Existencia inicial', ref: '', costoUnit: o.costo }];
         await DB.commit(ops);
@@ -102,7 +105,7 @@ App.vistas.productos = {
   formCat(x) {
     formulario({
       titulo: x ? 'Editar categoría' : 'Nueva categoría', valores: x || {},
-      campos: [{ k: 'nombre', label: 'Nombre', req: true, ph: 'Ej.: Bebidas' }],
+      campos: [{ k: 'nombre', label: 'Nombre', req: true, ph: 'Ej.: Bebidas', maxlength: 60 }],
       onGuardar: async d => {
         if (DB.data.categorias.some(c => normalizar(c.nombre) === normalizar(d.nombre) && (!x || c.id !== x.id))) return 'Ya existe esa categoría.';
         await DB.put('categorias', { ...(x || { id: DB.nuevoId('categorias') }), nombre: d.nombre });
