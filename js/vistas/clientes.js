@@ -32,8 +32,10 @@ App.vistas.clientes = {
   form(c) {
     formulario({
       titulo: c ? 'Editar cliente' : 'Nuevo cliente', valores: c || {},
-      campos: [{ k: 'nombre', label: 'Nombre', req: true }, { k: 'telefono', label: 'Teléfono', type: 'tel', half: true }, { k: 'nit', label: 'NIT / documento', half: true, ph: 'Opcional' }, { k: 'nota', label: 'Nota', type: 'textarea', ph: 'Preferencias, dirección…' }],
-      onGuardar: async d => { await DB.put('clientes', { ...(c || { id: DB.nuevoId('clientes'), creado: Date.now() }), ...d }); toast('Cliente guardado.'); this.pintar(); }
+      campos: [{ k: 'nombre', label: 'Nombre', req: true, maxlength: 80 }, { k: 'telefono', label: 'Teléfono', type: 'tel', half: true, maxlength: 20, ph: 'Ej.: 722 123 4567' }, { k: 'nit', label: 'RFC / documento', half: true, ph: 'Opcional', maxlength: 20 }, { k: 'nota', label: 'Nota', type: 'textarea', ph: 'Preferencias, dirección…' }],
+      onGuardar: async d => {
+        if (d.telefono && !/^[\d\s()+-]{7,20}$/.test(d.telefono)) return 'El teléfono solo puede llevar números, espacios, +, - y paréntesis.';
+        if (c && !DB.get('clientes', c.id)) return 'Este cliente ya no existe.'; await DB.put('clientes', { ...(c || { id: DB.nuevoId('clientes'), creado: Date.now() }), ...d }); toast('Cliente guardado.'); this.pintar(); }
     });
   },
   historial(c) {
