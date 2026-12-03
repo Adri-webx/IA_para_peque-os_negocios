@@ -1,7 +1,6 @@
 /* Service worker: guarda todos los archivos para que la app abra SIN internet.
    Cambia VERSION cada vez que modifiques archivos, para que se actualice. */
-
-const VERSION = 'mi-negocio-ia-v14';
+const VERSION = 'mi-negocio-ia-v15';
 const ARCHIVOS = [
   './', './index.html', './manifest.json', './css/styles.css',
   './js/utils.js', './js/db.js', './js/voz.js', './js/charts.js', './js/analitica.js', './js/demo.js', './js/ia.js',
@@ -16,8 +15,6 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
-
-
 // Primero la caché (rápido y sin internet); si no está, la red.
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
@@ -25,6 +22,6 @@ self.addEventListener('fetch', e => {
     caches.match(e.request, { ignoreSearch: true }).then(r => r || fetch(e.request).then(resp => {
       if (resp.ok && new URL(e.request.url).origin === location.origin) { const copia = resp.clone(); caches.open(VERSION).then(c => c.put(e.request, copia)); }
       return resp;
-    }).catch(() => caches.match('./index.html')))
+    }).catch(() => e.request.mode === 'navigate' ? caches.match('./index.html') : Response.error()))
   );
 });
