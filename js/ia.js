@@ -1,13 +1,9 @@
 /* =========================================================
-   ia.js — "Analista IA" local (sin internet, sin API)
+   ia.js — "Asistente IA" local (sin internet, sin API)
    1) Entiende la pregunta: diccionario de intenciones + tolerancia a errores.
-
    2) Detecta periodo ("hoy", "mes pasado", "últimos 15 días", "noviembre") y producto.
-
    3) Calcula con el motor de análisis (analitica.js).
-
    4) Responde con plantillas en lenguaje sencillo: datos → sugerencias → límites.
-   
    NUNCA genera cifras que no salgan de los datos.
    ========================================================= */
 'use strict';
@@ -138,10 +134,10 @@ const IA = (() => {
   R.saludo = () => {
     const h = new Date().getHours(), s = h < 12 ? '¡Buenos días!' : h < 19 ? '¡Buenas tardes!' : '¡Buenas noches!';
     const hoy = An.resumen(An.rango('hoy')), recs = An.recomendaciones().filter(r => r.nivel === 'alta');
-    return { intro: `${s} Soy tu Analista IA. ${hoy.tickets ? `Hoy llevas ${money(hoy.ingresos)} en ${plural(hoy.tickets, 'venta', 'ventas')}.` : 'Hoy todavía no hay ventas registradas.'} ${recs.length ? `Tengo ${plural(recs.length, 'aviso importante', 'avisos importantes')} para ti; pregúntame "¿qué debo comprar?" o "dame un plan".` : '¿En qué te ayudo?'}` };
+    return { intro: `${s} Soy tu Asistente IA. ${hoy.tickets ? `Hoy llevas ${money(hoy.ingresos)} en ${plural(hoy.tickets, 'venta', 'ventas')}.` : 'Hoy todavía no hay ventas registradas.'} ${recs.length ? `Tengo ${plural(recs.length, 'aviso importante', 'avisos importantes')} para ti; pregúntame "¿qué debo comprar?" o "dame un plan".` : '¿En qué te ayudo?'}` };
   };
   R.gracias = () => ({ intro: '¡Con mucho gusto! Aquí estoy cuando necesites revisar tus números.' });
-  R.ayuda = () => ({ intro: 'Puedo explicarte tus números en palabras sencillas. Por ejemplo, pregúntame:', datos: ['Cómo te fue hoy, esta semana, este mes o en un mes específico.', 'Qué productos debes comprar y cuántos.', 'Qué es lo que más se vende y qué no se vende.', 'Cuánto ganaste y qué productos te dejan poca ganancia.', 'En qué estás gastando más.', 'Cuáles son tus mejores días y horas.', 'Cómo va un producto: "¿cómo va el café?"', 'Un plan con ideas para vender más, o el informe completo del mes.', 'Cómo está tu negocio (calificación), cuánto necesitas vender para no perder y cuánto vale tu inventario.', 'Comparar periodos, precios sugeridos, corte de caja y qué significa un término ("¿qué es el margen?").', 'Cómo usar la app: "¿cómo registro una venta?", "¿cómo hago un respaldo?".'], lim: 'Solo trabajo con lo que registras en el sistema. Toca el botón amarillo para escuchar mis respuestas.' });
+  R.ayuda = () => ({ intro: 'Puedo explicarte tus números en palabras sencillas. Por ejemplo, pregúntame:', datos: ['Cómo te fue hoy, esta semana, este mes o en un mes específico.', 'Qué productos debes comprar y cuántos.', 'Qué es lo que más se vende y qué no se vende.', 'Cuánto ganaste y qué productos te dejan poca ganancia.', 'En qué estás gastando más.', 'Cuáles son tus mejores días y horas.', 'Cómo va un producto: "¿cómo va el café?"', 'Un plan con ideas para vender más, o el informe completo del mes.', 'Cómo está tu negocio (calificación), cuánto necesitas vender para no perder y cuánto vale tu inventario.', 'Comparar periodos, precios sugeridos, corte de caja y qué significa un término ("¿qué es el margen?").', 'Cómo usar la app: "¿cómo registro una venta?", "¿cómo hago un respaldo?".', 'Preparar una venta hablando o escribiendo: "vendí 3 cafés y 2 leches" (tú confirmas y cobras).'], lim: 'Solo trabajo con lo que registras en el sistema. Toca "Escuchar" para oír mis respuestas, o el micrófono para preguntarme hablando.' });
   R.limites = () => ({ intro: 'Te cuento con honestidad cómo trabajo:', datos: ['Todos los números que te doy salen de las ventas, productos y gastos que registras. No invento cifras.', 'Funciono dentro de tu dispositivo: tus datos no se envían a internet.', 'Mis estimaciones del futuro son aproximadas: se basan en cómo vendiste en las últimas semanas.', 'Mis consejos son ideas para considerar. La decisión siempre es tuya.', 'No doy asesoría de impuestos, préstamos, inversiones ni temas legales. Para eso consulta a un profesional.'], lim: 'Si registras todo, mis respuestas serán más precisas.' });
 
   R.resumen = (r) => {
@@ -313,7 +309,7 @@ const IA = (() => {
 
   /* ---------- Respuestas adicionales ---------- */
   R.despedida = () => ({ intro: '¡Hasta pronto! Que te vaya muy bien con las ventas. Aquí estaré cuando quieras revisar tus números.' });
-  R.identidad = () => ({ intro: 'Soy el Analista IA de tu negocio: un asistente que funciona dentro de esta app, sin internet.', datos: ['Leo tus ventas, productos, inventario y gastos registrados.', 'Calculo promedios, tendencias, márgenes y puntos de reorden.', 'Te explico los resultados en palabras sencillas y en voz alta si lo necesitas.'], lim: 'No soy una persona ni un asesor financiero: mis respuestas son orientativas y la decisión siempre es tuya.' });
+  R.identidad = () => ({ intro: 'Soy el Asistente IA de tu negocio: un asistente que funciona dentro de esta app, sin internet.', datos: ['Leo tus ventas, productos, inventario y gastos registrados.', 'Calculo promedios, tendencias, márgenes y puntos de reorden.', 'Te explico los resultados en palabras sencillas y en voz alta si lo necesitas.'], lim: 'No soy una persona ni un asesor financiero: mis respuestas son orientativas y la decisión siempre es tuya.' });
   R.fecha = () => ({ intro: `Hoy es ${new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} y son las ${fHora(Date.now()).replace(/\.$/, '')}.` });
 
   R.comparar = (r) => {
@@ -447,7 +443,7 @@ const IA = (() => {
     venta: ['Toca "Vender" (botón central abajo o en el menú).', 'Toca los productos para agregarlos. En "Ver venta" puedes cambiar cantidades.', 'Elige la forma de pago; si es efectivo, escribe lo que te dieron para ver el cambio.', 'Toca "Cobrar". El inventario se descuenta solo y verás el recibo.'],
     producto: ['Ve a Productos y toca "Nuevo producto".', 'Escribe nombre, costo, precio y la existencia inicial.', 'Pon el stock mínimo y los días que tarda tu proveedor (sirven para los avisos).', 'Toca "Guardar".'],
     gasto: ['Ve a Gastos y toca "Registrar gasto".', 'Elige la fecha, la categoría (renta, luz, sueldos…) y escribe el monto.', 'Toca "Guardar".'],
-    cliente: ['Ve a Clientes y toca "Nuevo cliente".', 'Escribe el nombre y, si quieres, teléfono y NIT.', 'Al cobrar una venta podrás elegirlo en "Cliente".'],
+    cliente: ['Ve a Clientes y toca "Nuevo cliente".', 'Escribe el nombre y, si quieres, teléfono y RFC.', 'Al cobrar una venta podrás elegirlo en "Cliente".'],
     entrada: ['Ve a Inventario y toca "Entrada de mercadería".', 'Elige el producto, escribe cuántas unidades llegaron y el costo.', 'Toca "Registrar entrada". La existencia sube y queda en el historial.'],
     ajuste: ['Ve a Inventario y toca "Ajuste".', 'Elige "Conteo físico" para escribir lo que realmente hay, o "Merma" para restar lo dañado o vencido.', 'Escribe el motivo y guarda.'],
     anular: ['Ve a Ventas y busca la venta (por folio, cliente o producto).', 'Toca el botón de anular (círculo tachado).', 'Escribe el motivo. Los productos regresan al inventario y la venta deja de contar.'],
@@ -456,17 +452,49 @@ const IA = (() => {
     categoria: ['Ve a Productos → pestaña "Categorías".', 'Toca "Nueva categoría", escribe el nombre y guarda.'],
     precio: ['Ve a Productos y busca el producto.', 'Toca el lápiz (editar), cambia el precio y guarda.', 'Las ventas anteriores conservan el precio con el que se vendieron.'],
     reporte: ['Ve a Reportes y elige el periodo.', 'Toca "CSV por producto" para descargar una hoja que se abre en Excel, o "Imprimir".'],
-    demo: ['Ve a Ajustes → "Borrar datos demo", o toca "Borrar demo" en el aviso verde. Tus datos reales no se tocan.'],
-    voz: ['Toca cualquier botón verde "Escuchar" y leeré el mensaje en voz alta.', 'En Ajustes puedes activar que lea cada venta y las respuestas del asistente, y cambiar la velocidad.']
+    demo: ['Ve a Ajustes → "Borrar datos demo", o toca "Borrar demo" en el aviso "DATOS DEMO · FICTICIOS". Tus datos reales no se tocan.'],
+    voz: ['Toca cualquier botón "Escuchar" y leeré el mensaje en voz alta. La app nunca habla sola.', 'En el Asistente IA toca el micrófono y haz tu pregunta hablando (en Chrome el dictado necesita internet).', 'En Ajustes puedes cambiar la velocidad de la voz.']
   };
   R.guia = k => ({ intro: 'Claro, así se hace:', datos: (PASOS[k] || []).map((p, i) => `${i + 1}. ${p}`) });
+
+  /* ---------- Venta dictada: "vendí 3 cafés y 2 leches" ----------
+     Solo PREPARA la venta: el usuario la revisa en Vender y confirma con "Cobrar". */
+  const VERBO_VENTA = /^(vendi|vende|vender|vendo|registra|registrar|registre|cobra|cobrar|cobre|agrega|agregar|anota|anotar|pon|ponme|venta de)\b/;
+  const PREGUNTA = /\b(cuanto|cuantos|cuantas|que|como|cual|cuales|cuando|donde|por que)\b/;
+  function pedidoVenta(t) {
+    if (!VERBO_VENTA.test(t) || PREGUNTA.test(t)) return null;
+    const cuerpo = t.replace(VERBO_VENTA, ' ').replace(/\buna venta de\b|\bventa de\b/, ' ');
+    const partes = cuerpo.split(/,| y | mas | tambien /).map(x => x.trim()).filter(Boolean);
+    const items = [];
+    for (const parte of partes) {
+      const pal = parte.split(' ').map(w => (w === 'medio' || w === 'media') ? '0.5' : NUMEROS[w] !== undefined ? String(NUMEROS[w]) : w);
+      const n = pal.find(w => /^\d+([.,]\d+)?$/.test(w));
+      const p = producto(pal.filter(w => w !== n).join(' '));
+      if (!p || p.activo === false) continue;
+      const q = leerCantidad(n || 1, p);
+      if (!q) continue;
+      const ya = items.find(i => i.p.id === p.id); if (ya) ya.q = r3(ya.q + q); else items.push({ p, q });
+    }
+    if (!items.length) return null;
+    const total = items.reduce((s, i) => s + i.q * i.p.precio, 0);
+    const faltan = items.filter(i => i.p.unidad !== 'servicio' && i.q > i.p.stock);
+    return {
+      intro: `Entendí esta venta por ${money(total)}. Revísala y, si está bien, pásala a Vender para cobrarla.`,
+      tabla: { cols: ['Producto', 'Cantidad', 'Precio', 'Importe'], filas: items.map(i => [i.p.nombre, numCant(i.q, i.p), money(i.p.precio), money(i.q * i.p.precio)]) },
+      datos: faltan.map(i => `De ${i.p.nombre} solo hay ${numCant(i.p.stock, i.p)}: se agregará esa cantidad.`),
+      lim: 'Todavía no se registra nada: la venta se guarda solo cuando tocas "Cobrar".',
+      venta: items.map(i => ({ productoId: i.p.id, cantidad: i.q }))
+    };
+  }
 
   /* ---------- 3. Orquestador ---------- */
   const SIN_PRODUCTO = ['gastos', 'dias', 'ayuda', 'limites', 'gracias', 'clientes', 'metodo', 'informe', 'plan', 'comparar', 'valor', 'equilibrio', 'salud', 'caja', 'anuladas', 'descuentos', 'categorias', 'fecha', 'despedida', 'identidad', 'saludo', 'tendencia', 'ticket'];
   function responder(pregunta) {
+    pregunta = String(pregunta || '').slice(0, 300); // límite: evita que un texto enorme congele el equipo
     const t = normalizar(pregunta);
     if (!t) return null;
     const g = guia(t); if (g) { ultimo = null; return R.guia(g); }
+    const pv = pedidoVenta(t); if (pv) { ultimo = null; return pv; }
     if (/\b(que es|que son|que significa|significado|explicame que|define|definicion|a que se refiere|que quiere decir)\b/.test(t)) { const d = termino(t); if (d) return R.definicion(d); }
     const it = intencion(t); let k = it.k;
     const r = periodo(t), p = producto(t);
@@ -482,7 +510,7 @@ const IA = (() => {
     return R[k](r, t);
   }
   async function registrarNoEntendida(q) {
-    const c = { ...App.config }; c.noEntendidas = [...(c.noEntendidas || []), { q, fecha: Date.now() }].slice(-50);
+    const c = { ...App.config }; c.noEntendidas = [...(c.noEntendidas || []), { q: String(q).slice(0, 200), fecha: Date.now() }].slice(-50);
     App.config = c; try { await DB.put('config', c); } catch (e) {}
   }
 
@@ -498,6 +526,7 @@ const IA = (() => {
       ${res.sug && res.sug.length ? `<h4>Te sugiero considerar</h4>${lista(res.sug)}` : ''}
       ${res.lim ? `<div class="lim">${esc(res.lim)}</div>` : ''}</div>
       ${res.calc ? `<details><summary>¿Cómo lo calculé?</summary><p>${esc(res.calc)}</p></details>` : ''}
+      ${res.venta ? `<div style="margin-top:10px"><button type="button" class="btn acc" data-venta="${esc(JSON.stringify(res.venta))}">${ico('cart')} Pasar a Vender</button></div>` : ''}
       ${res.chips ? `<div class="chips" style="margin-top:10px">${res.chips.map(c => `<button type="button" class="chip" data-preg="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}
       <div class="acc-m">${Voz.boton(`data-voz="#${id}"`)}</div></div>`;
   }
