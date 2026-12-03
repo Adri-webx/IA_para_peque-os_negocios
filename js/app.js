@@ -13,7 +13,11 @@
   const COLOR_IC = { panel: '#e3e9ff', pos: '#c8f23b', ventas: '#dff3ff', productos: '#dcf5ea', inventario: '#fff0d6', gastos: '#ffe0e6', clientes: '#ece3ff', reportes: '#d9f6f3', asistente: '#2f5bff', config: '#e6e9f0' };
   const CONFIG_BASE = { id: 'negocio', nombre: 'Mi Negocio', tipo: '', moneda: '$', monedaNombre: 'pesos',  vozVelocidad: 0.95, tema: 'auto', noEntendidas: [] };
 
-  App.guardarConfig = async cambios => { App.config = { ...App.config, ...cambios }; await DB.put('config', App.config); aplicarTema(); };
+  App.guardarConfig = async cambios => {
+    const c = { ...App.config, ...cambios };
+    c.moneda = limpiarMoneda(c.moneda);
+    App.config = c; await DB.put('config', c); aplicarTema();
+  };
   function aplicarTema() {
     const t = App.config.tema;
     if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
@@ -149,7 +153,13 @@
     if (App.config.moneda === 'Q' && !App.config.migradoMXN) { App.config = { ...App.config, moneda: '$', monedaNombre: 'pesos', migradoMXN: true }; if (App.config.nombre === 'Tienda Demo La Esquina') App.config.nombre = 'Miscelánea Demo La Esquina'; try { await DB.put('config', App.config); } catch (e) {} }
     aplicarTema(); menu(); red();
     window.addEventListener('online', red); window.addEventListener('offline', red);
-    window.addEventListener('hashchange', App.refrescar);
+    // Al cambiar de sección se cierran las ventanas abiertas (evita guardar sobre una pantalla que ya no existe)
+    window.addEventListener('hashchange', () => { cerrarModales(); App.refrescar(); });
+    // Si la app está abierta en otra pestaña y allá se guardó algo, aquí se actualiza
+    DB.alCambiarEnOtraPestana(tablas => {
+      if (tablas.includes('config')) App.config = { ...CONFIG_BASE, ...(DB.get('config', 'negocio') || {}) };
+      if (!$('#modales .modal-fondo')) App.refrescar();
+    });
     $('#btnInstalar').onclick = App.instalar;
     $('#btnBorrarDemo').onclick = async () => { if (await confirmar('Se borrarán todos los registros de demostración. Tus datos reales se conservan.', { ok: 'Borrar demo' })) { await Demo.borrar(); App.refrescar(); } };
     if (!DB.persistente) toast('Este navegador no permite guardar datos: lo que registres se perderá al cerrar.', 'warn');
@@ -157,5 +167,8 @@
     if (!App.config.iniciado) bienvenida();
     registrarSW();
   }
-  iniciar();
+  iniciar().catch(e => {
+    console.error(e);
+    $('#vista').innerHTML = `<div class="card"><b>No se pudo iniciar la app.</b><p class="mut">${esc(e.message || e)}</p><p class="mut">Recarga la página. Si el problema sigue, abre la app en Chrome, Edge o Safari actualizados.</p></div>`;
+  });
 })();
