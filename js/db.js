@@ -6,7 +6,7 @@
 
    ========================================================= */
 'use strict';
-const DB = (() => {
+const db = (() => {
   const NOMBRE = 'mi-negocio-ia', VERSION = 1;
   const TABLAS = ['productos', 'categorias', 'clientes', 'ventas', 'movimientos', 'gastos', 'config'];
   const data = {}; TABLAS.forEach(t => (data[t] = []));
