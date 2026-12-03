@@ -7,10 +7,10 @@ App.vistas.config = {
     v.innerHTML = `<div class="grid g2">
       <div class="card"><h3>Datos del negocio</h3>
         <form id="cfForm" class="form">
-          <div class="f"><label for="cfNom" class="req">Nombre del negocio</label><input id="cfNom" value="${esc(c.nombre)}" required></div>
-          <div class="f half"><label for="cfTipo">Tipo de negocio</label><input id="cfTipo" value="${esc(c.tipo || '')}" placeholder="Tienda, ferretería, cafetería…"></div>
+          <div class="f"><label for="cfNom" class="req">Nombre del negocio</label><input id="cfNom" value="${esc(c.nombre)}" required maxlength="80"></div>
+          <div class="f half"><label for="cfTipo">Tipo de negocio</label><input id="cfTipo" value="${esc(c.tipo || '')}" maxlength="80" placeholder="Tienda, ferretería, cafetería…"></div>
           <div class="f half"><label for="cfMon">Símbolo de moneda</label><input id="cfMon" value="${esc(c.moneda)}" maxlength="4"></div>
-          <div class="f half"><label for="cfMonN">Nombre de la moneda (para la voz)</label><input id="cfMonN" value="${esc(c.monedaNombre)}"></div>
+          <div class="f half"><label for="cfMonN">Nombre de la moneda (para la voz)</label><input id="cfMonN" value="${esc(c.monedaNombre)}" maxlength="30"></div>
           <div class="f half"><label for="cfTema">Apariencia</label><select id="cfTema"><option value="auto">Automática</option><option value="light">Clara</option><option value="dark">Oscura</option></select></div>
           <div class="f"><button class="btn pri" type="submit">Guardar cambios</button></div>
         </form></div>
@@ -38,8 +38,8 @@ App.vistas.config = {
     $('#cfTema').value = c.tema || 'auto'; $('#cfVel').value = String(c.vozVelocidad || 0.95);
     $('#cfForm').onsubmit = async e => {
       e.preventDefault();
-      const nom = $('#cfNom').value.trim(); if (!nom) return toast('Escribe el nombre del negocio.', 'bad');
-      await App.guardarConfig({ nombre: nom, tipo: $('#cfTipo').value.trim(), moneda: $('#cfMon').value.trim() || '$', monedaNombre: $('#cfMonN').value.trim() || 'pesos', tema: $('#cfTema').value });
+      const nom = $('#cfNom').value.trim().slice(0, 80); if (!nom) return toast('Escribe el nombre del negocio.', 'bad');
+      await App.guardarConfig({ nombre: nom, tipo: $('#cfTipo').value.trim().slice(0, 80), moneda: limpiarMoneda($('#cfMon').value), monedaNombre: $('#cfMonN').value.replace(/[<>&"'`]/g, '').trim().slice(0, 30) || 'pesos', tema: $('#cfTema').value });
       toast('Configuración guardada.'); App.refrescar();
     };
     $('#cfVel').onchange = e => App.guardarConfig({ vozVelocidad: +e.target.value });
@@ -53,21 +53,29 @@ App.vistas.config = {
     $('#cfDemoDel').onclick = async () => { if (await confirmar('Se borrarán todos los registros marcados como demo.', { ok: 'Borrar demo' })) { await Demo.borrar(); App.refrescar(); } };
     $('#cfExp').onclick = () => { const d = { app: 'mi-negocio-ia', version: 1, fecha: new Date().toISOString(), datos: {} }; DB.TABLAS.forEach(t => (d.datos[t] = DB.data[t])); descargar(`respaldo_${isoLocal(Date.now())}.json`, JSON.stringify(d), 'application/json'); };
     $('#cfImp').onchange = async e => {
-      const f = e.target.files[0]; if (!f) return;
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
       try {
-        const d = JSON.parse(await f.text());
-        if (d.app !== 'mi-negocio-ia' || !d.datos) throw new Error('El archivo no es un respaldo de esta app.');
-        if (!(await confirmar('Restaurar reemplazará TODOS los datos actuales por los del respaldo.', { ok: 'Restaurar' }))) return;
-        const put = {}; DB.TABLAS.forEach(t => { put[t] = Array.isArray(d.datos[t]) ? d.datos[t] : []; });
-        await DB.commit({ clear: DB.TABLAS, put });
-        App.config = DB.get('config', 'negocio') || App.config;
-        toast('Respaldo restaurado.'); App.refrescar();
-      } catch (err) { toast('No se pudo restaurar: ' + err.message, 'bad'); }
-      e.target.value = '';
+        if (f.size > 50 * 1024 * 1024) throw new Error('el archivo es demasiado grande (máximo 50 MB).');
+        let d; try { d = JSON.parse(await f.text()); } catch (_) { throw new Error('el archivo no es un respaldo válido (JSON dañado).'); }
+        if (!d || d.app !== 'mi-negocio-ia' || !d.datos || typeof d.datos !== 'object') throw new Error('el archivo no es un respaldo de esta app.');
+        // Se revisa cada registro: los dañados se omiten para que la app nunca se rompa
+        const { datos, omitidos } = DB.sanear(d.datos);
+        const total = DB.TABLAS.filter(t => t !== 'config').reduce((s, t) => s + datos[t].length, 0);
+        if (!total && !datos.config.length) throw new Error('el respaldo no contiene datos válidos.');
+        if (!(await confirmar(`Restaurar reemplazará TODOS los datos actuales por los del respaldo (${num(total)} registros${omitidos ? `; se omitirán ${num(omitidos)} registros dañados` : ''}).`, { ok: 'Restaurar' }))) return;
+        // Si el respaldo no trae configuración, se conserva la actual
+        if (!datos.config.length) datos.config = [{ ...App.config }];
+        datos.config[0].iniciado = datos.config[0].iniciado || App.config.iniciado || Date.now(); // no volver a pedir la bienvenida
+        await DB.commit({ clear: DB.TABLAS, put: datos });
+        App.config = { ...App.config, ...(DB.get('config', 'negocio') || {}) };
+        App.vistas.pos.carrito = [];
+        toast(omitidos ? `Respaldo restaurado. Se omitieron ${num(omitidos)} registros dañados.` : 'Respaldo restaurado.', omitidos ? 'warn' : 'ok'); App.refrescar();
+      } catch (err) { console.warn(err); toast('No se pudo restaurar: ' + (err.message || err), 'bad'); }
     };
     $('#cfBorrar').onclick = async () => {
       if (!(await confirmar('Se eliminarán productos, ventas, gastos, clientes y movimientos de este dispositivo. ¿Seguro? Te recomendamos descargar un respaldo antes.', { ok: 'Borrar todo' }))) return;
       await DB.commit({ clear: ['productos', 'categorias', 'clientes', 'ventas', 'movimientos', 'gastos'] });
+      App.vistas.pos.carrito = [];
       toast('Se borraron todos los datos.'); App.refrescar();
     };
   }
