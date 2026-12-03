@@ -34,7 +34,7 @@ App.vistas.panel = {
           <div class="spark" id="pSpark" aria-hidden="true"></div>
         </div>
         <div class="lado">
-          <div class="ia-t"><span class="av-ia">IA</span>Tu analista dice</div>
+          <div class="ia-t"><span class="av-ia">IA</span>Tu asistente dice</div>
           <div class="ia-msg" id="pIaMsg">${iaMsg}</div>
           <div class="ia-acc">${Voz.boton('id="vozPanel"', 'Escuchar')}<a class="btn sm" href="#asistente">Preguntar a la IA</a></div>
         </div>
